@@ -43,9 +43,17 @@ var passphraseHandlers = (function () {
         return name === APP_ID || (typeof name === "string" && name.indexOf(APP_ID + "-") === 0);
     };
 
-    that.refuse = function (future, text, code) {
-        future.result = { returnValue: false, errorCode: code || "NOT_ALLOWED", errorText: text };
+    // Fails the future: the only way an error reaches the caller. The
+    // mojoservice controller (controller_command.js _reply) sends any normal
+    // result with returnValue forced to true, so a {returnValue: false}
+    // result arrives as a success; a failed future goes out as returnValue
+    // false with the Error's message and errorCode.
+    that.fail = function (future, text, code) {
+        var err = new Error(text);
+        err.errorCode = code || "NOT_ALLOWED";
+        future.exception = err;
     };
+    that.refuse = that.fail;
 
     // Direct, with no root-helper fallback (system.palmcallDirect): the
     // helper's luna-send would put the token on a command line, and present
@@ -106,8 +114,7 @@ function withCurrentPassphrase(future, args, next) {
         var saved = f.result;
         if (saved !== null && !passphraseStore.equals(args.currentPassphrase, saved)) {
             logger.warn("Saved passphrase not changed: the current one did not match");
-            f.result = { returnValue: false, errorCode: "WRONG_PASSPHRASE",
-                         errorText: "That is not the saved passphrase." };
+            passphraseHandlers.fail(f, "That is not the saved passphrase.", "WRONG_PASSPHRASE");
             return;
         }
         f.nest(next(saved !== null));
@@ -183,16 +190,15 @@ function RevealPassphraseAssistant() {
         chain.then(this, function (f) {
             if (f.result !== true) {
                 logger.warn("Passphrase not shown: the unlock token was not accepted");
-                f.result = { returnValue: false, errorCode: "NOT_CONFIRMED",
-                             errorText: "The screen lock passcode could not be confirmed. Try again." };
+                passphraseHandlers.fail(f, "The screen lock passcode could not be confirmed. Try again.",
+                    "NOT_CONFIRMED");
                 return;
             }
             var load = passphraseStore.load();
             load.then(this, function (lf) {
                 var saved = lf.result;
                 if (saved === null) {
-                    lf.result = { returnValue: false, errorCode: "NOT_SAVED",
-                                  errorText: "No passphrase is saved on this device." };
+                    passphraseHandlers.fail(lf, "No passphrase is saved on this device.", "NOT_SAVED");
                     return;
                 }
                 logger.log("Backup passphrase shown to", requester);

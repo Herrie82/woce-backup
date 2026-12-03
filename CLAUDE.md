@@ -475,6 +475,15 @@ which loads automatically when working in that directory.
   through `system.palmcallDirect`, which has no fallback. `exportKeystore` /
   `importKeystore` still use `palmcall`; keymanager is reachable on both
   buses, so the fallback never fires for them, but do not copy that.
+- **A `{returnValue: false}` result reaches the caller as a success.**
+  mojoservice's `controller_command.js` (`_reply`) forces `returnValue: true`
+  on every normal result; only a failed future goes out as `false`, with the
+  Error's `message` and `errorCode` (and its stack, as `exception`). Measured
+  on the brax3: the passphrase handlers answered `{returnValue: false,
+  errorCode: "NOT_ALLOWED"}` and the caller got `returnValue: true`. Fail the
+  future (`passphraseHandlers.fail`), and read results in tests through
+  `harness.wireReply`, which builds the reply the same way - the raw result
+  is not what the app sees. `handlers/reboot.js` still has this bug.
 - **The saved passphrase is keymanager's, never prefs'.** `ASCIIBLOB` with
   `nohide` (so `fetchKey` returns it) and `noexport` (so `exportKeystore`
   leaves it out - otherwise it would sit inside the export it encrypts, in a

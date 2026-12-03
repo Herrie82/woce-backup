@@ -402,8 +402,33 @@ function runAssistant(context, assistantName, args, subscriptionSink, sender) {
     return future;
 }
 
+/**
+ * What the caller receives on the bus for a settled command future, as the
+ * device's mojoservice controller_command.js (_reply) builds it: a normal
+ * result always goes out with returnValue forced to true, whatever the
+ * handler put there; only a failed future gives returnValue false, with the
+ * Error's message and its errorCode (or -9999 and a note when it has none).
+ * Tests that look at returnValue must look at this, not at the raw result.
+ */
+function wireReply(err, result) {
+    var reply;
+    if (err) {
+        reply = { returnValue: false, errorText: err.message, errorCode: err.errorCode };
+        if (reply.errorCode === undefined) {
+            reply.errorCode = -9999;
+            reply.errorText = "MojoService: no errorCode supplied " + (reply.errorText || "");
+        }
+        return reply;
+    }
+    reply = {};
+    Object.keys(result || {}).forEach(function (k) { reply[k] = result[k]; });
+    reply.returnValue = true;
+    return reply;
+}
+
 module.exports = {
     Future: Future,
+    wireReply: wireReply,
     loadService: loadService,
     runAssistant: runAssistant,
     SERVICE_DIR: SERVICE_DIR

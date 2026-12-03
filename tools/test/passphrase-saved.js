@@ -106,7 +106,12 @@ module.exports = async function (t) {
     var call = function (assistant, args, sender) {
         return new Promise(function (resolve) {
             var future = harness.runAssistant(ctx, assistant, args || {}, [], sender);
-            future.settle(function (err, result) { resolve({ error: err, result: result }); });
+            // As the app would see it: the device's controller forces
+            // returnValue true on any result, so an error has to fail the
+            // future to reach the caller as one.
+            future.settle(function (err, result) {
+                resolve({ error: err, result: harness.wireReply(err, result) });
+            });
         });
     };
     var newestManifest = function () {
@@ -175,13 +180,13 @@ module.exports = async function (t) {
 
     var noCurrent = await call("SetPassphraseAssistant", { passphrase: "pw-intruder" }, APP);
     check("replacing a saved passphrase without the current one is refused",
-        noCurrent.result && noCurrent.result.errorCode === "WRONG_PASSPHRASE" &&
+        noCurrent.result && noCurrent.result.returnValue === false && noCurrent.result.errorCode === "WRONG_PASSPHRASE" &&
             store.backupPassphrase.keydata === "pw-saved-1",
         JSON.stringify(noCurrent));
     var wrongCurrent = await call("SetPassphraseAssistant",
         { passphrase: "pw-intruder", currentPassphrase: "pw-saved-" }, APP);
     check("...and with a wrong one (a prefix of it, here)",
-        wrongCurrent.result && wrongCurrent.result.errorCode === "WRONG_PASSPHRASE" &&
+        wrongCurrent.result && wrongCurrent.result.returnValue === false && wrongCurrent.result.errorCode === "WRONG_PASSPHRASE" &&
             store.backupPassphrase.keydata === "pw-saved-1",
         JSON.stringify(wrongCurrent));
     var set2 = await call("SetPassphraseAssistant",
@@ -208,7 +213,7 @@ module.exports = async function (t) {
 
     var r1 = await call("RevealPassphraseAssistant", {}, WAM_APP);
     check("without a token: refused, nothing presented",
-        r1.result && r1.result.errorCode === "BAD_ARGUMENT" && consumed.length === 0, JSON.stringify(r1));
+        r1.result && r1.result.returnValue === false && r1.result.errorCode === "BAD_ARGUMENT" && consumed.length === 0, JSON.stringify(r1));
 
     var r2 = await call("RevealPassphraseAssistant", { token: "tok-made-up" }, WAM_APP);
     check("a token authmanager does not vouch for shows nothing",
@@ -227,14 +232,14 @@ module.exports = async function (t) {
             consumed[0].requester === WAM_APP.service && consumed[0].token === "tok-good",
         JSON.stringify(consumed));
     var r4 = await call("RevealPassphraseAssistant", { token: "tok-good" }, WAM_APP);
-    check("...once", r4.result && r4.result.errorCode === "NOT_CONFIRMED", JSON.stringify(r4));
+    check("...once", r4.result && r4.result.returnValue === false && r4.result.errorCode === "NOT_CONFIRMED", JSON.stringify(r4));
 
     // Won by the Backup app in one window, presented from another name.
     tokens["tok-bound"] = WAM_APP.service;
     var r5 = await call("RevealPassphraseAssistant", { token: "tok-bound" },
         { service: "com.palm.app.backup-2002", app: "com.palm.app.backup" });
     check("a token is good for the bus name that won it alone",
-        r5.result && r5.result.errorCode === "NOT_CONFIRMED", JSON.stringify(r5));
+        r5.result && r5.result.returnValue === false && r5.result.errorCode === "NOT_CONFIRMED", JSON.stringify(r5));
 
     // authmanager straight to keymanager, never through the root helper.
     var busLog = ctx.__busLog;
@@ -250,7 +255,7 @@ module.exports = async function (t) {
     var r6 = await call("RevealPassphraseAssistant", { token: "tok-legacy" }, WAM_APP);
     var info6 = await call("GetPassphraseInfoAssistant", {}, APP);
     check("on legacy webOS, with no authmanager, nothing is shown and canReveal is false",
-        r6.result && r6.result.errorCode === "UNSUPPORTED" && consumed.length === 0 &&
+        r6.result && r6.result.returnValue === false && r6.result.errorCode === "UNSUPPORTED" && consumed.length === 0 &&
             info6.result && info6.result.canReveal === false && info6.result.saved === true,
         JSON.stringify([r6, info6]));
     // Backups and restores below on legacy webOS: the device id comes from
@@ -327,7 +332,7 @@ module.exports = async function (t) {
 
     var f0 = await call("ForgetPassphraseAssistant", {}, APP);
     check("forgetting takes the current passphrase",
-        f0.result && f0.result.errorCode === "WRONG_PASSPHRASE" && store.backupPassphrase !== undefined,
+        f0.result && f0.result.returnValue === false && f0.result.errorCode === "WRONG_PASSPHRASE" && store.backupPassphrase !== undefined,
         JSON.stringify(f0));
     var f1 = await call("ForgetPassphraseAssistant", { currentPassphrase: "pw-saved-2" }, APP);
     var infoF = await call("GetPassphraseInfoAssistant", {}, APP);
@@ -340,7 +345,7 @@ module.exports = async function (t) {
     vm.runInContext("platform.setModernBusForTesting(true);", ctx);
     var rF = await call("RevealPassphraseAssistant", { token: "tok-after" }, APP);
     vm.runInContext("platform.setModernBusForTesting(false);", ctx);
-    check("and there is nothing to show", rF.result && rF.result.errorCode === "NOT_SAVED",
+    check("and there is nothing to show", rF.result && rF.result.returnValue === false && rF.result.errorCode === "NOT_SAVED",
         JSON.stringify(rF));
 
     var exportsBefore = exports.length;
