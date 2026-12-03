@@ -216,3 +216,10 @@
 .pattern-dot {
 	margin: 3px;
 }
+
+/* Over each field of the Change dialog (PassphrasePage). */
+.passphrase-field-label {
+	font-size: .8rem;
+	color: #666;
+	margin: 6px 2px 2px;
+}

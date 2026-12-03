@@ -366,6 +366,25 @@ t.test("Show passphrase hides itself after its time", async function() {
 	assert.strictEqual(await page.eval(checks.app("return " + PP + ".$.revealText.getContent();")), "");
 });
 
+t.test("a card sent to the background while the PIN is checked never shows the passphrase", async function() {
+	var sc = scenario({saved: true});
+	sc.luna[AUTH + "getDeviceLockMode"] = {json: {lockMode: "pin"}};
+	// Answered late: the card goes to the background first.
+	sc.luna[AUTH + "matchDevicePasscode"] = {json: {unlockToken: "late"}, delay: 1500};
+	sc.luna[SERVICE + "revealPassphrase"] = {json: {passphrase: "pp"}};
+	await open(sc);
+	await openPassphrasePage();
+	await checks.tapNode(page, buttonIn(PP + ".$.showButton.parent", "Show passphrase"));
+	await page.waitFor(checks.app("return " + PP + ".$.passcodeInput.showing;"), 5000);
+	await typeInto(PP + ".$.passcodeInput", "2468");
+	await checks.tapNode(page, buttonIn(PP + ".$.unlockDialog", "Confirm"));
+	await page.eval(checks.app(PP + ".windowDeactivated();return true;"));
+	await checks.sleep(2500);
+	assert.deepStrictEqual(await callsTo("matchDevicePasscode", AUTH), [{passCode: "2468"}]);
+	assert.deepStrictEqual(await callsTo("revealPassphrase"), [], "the late token was spent");
+	assert.ok(!(await shown(PP + ".$.revealDialog")), "the passphrase opened in a background card");
+});
+
 t.test("a wrong screen lock PIN says how many tries are left and shows nothing", async function() {
 	var sc = scenario({saved: true});
 	sc.luna[AUTH + "getDeviceLockMode"] = {json: {lockMode: "pin"}};
@@ -438,6 +457,28 @@ t.test("saving a passphrase: typed twice, and the two must match", async functio
 	await checks.tapNode(page, buttonIn(PP + ".$.setDialog", "Save"));
 	await page.waitFor("!(" + checks.app("return " + PP + ".$.setDialog.showing;") + ")", 5000);
 	assert.deepStrictEqual(await callsTo("setPassphrase"), [{passphrase: "new one"}]);
+});
+
+t.test("the Change dialog labels its three fields, so they are told apart once filled", async function() {
+	await open(scenario({saved: true}));
+	await openPassphrasePage();
+	await checks.tapNode(page, buttonIn(PP + ".$.setButton.parent", "Change passphrase"));
+	await page.waitFor(checks.app("return " + PP + ".$.setDialog.showing;"), 5000);
+	await typeInto(PP + ".$.currentInput", "a");
+	await typeInto(PP + ".$.newInput", "b");
+	await typeInto(PP + ".$.confirmInput", "b");
+	var labels = await page.eval("(function(d){var l=d.querySelectorAll('.passphrase-field-label'),o=[];" +
+		"for(var i=0;i<l.length;i++){if(l[i].offsetHeight)o.push(l[i].textContent.trim());}return o;})(" +
+		checks.app("return " + PP + ".$.setDialog.hasNode();") + ")");
+	assert.deepStrictEqual(labels, ["Current passphrase", "New passphrase", "New passphrase again"]);
+});
+
+t.test("saving a first passphrase has no Current label", async function() {
+	await open(scenario());
+	await openPassphrasePage();
+	await checks.tapNode(page, buttonIn(PP + ".$.setButton.parent", "Save a passphrase"));
+	await page.waitFor(checks.app("return " + PP + ".$.setDialog.showing;"), 5000);
+	assert.ok(!(await shown(PP + ".$.currentLabel")), "Current passphrase label with nothing saved");
 });
 
 t.test("changing the passphrase takes the current one, and says when it is wrong", async function() {

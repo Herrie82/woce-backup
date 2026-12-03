@@ -61,12 +61,18 @@ enyo.kind({
         /* Set or change. */
         { name: "setDialog", className: "box-center popup", kind: "ModalDialog", lazy: false,
           caption: $L("Backup passphrase"), components: [
+            // A label over each field as well as its hint: the hint goes as
+            // soon as there is text, and three filled, masked fields would
+            // not say which is which.
+            { name: "currentLabel", className: "passphrase-field-label", content: $L("Current passphrase") },
             { name: "currentInput", kind: "RevealPasswordInput", hint: $L("Current passphrase"),
-              style: "margin: 6px 0;" },
+              style: "margin: 0 0 6px;" },
+            { className: "passphrase-field-label", content: $L("New passphrase") },
             { name: "newInput", kind: "RevealPasswordInput", hint: $L("New passphrase"),
-              style: "margin: 6px 0;" },
+              style: "margin: 0 0 6px;" },
+            { className: "passphrase-field-label", content: $L("New passphrase again") },
             { name: "confirmInput", kind: "RevealPasswordInput", hint: $L("New passphrase again"),
-              style: "margin: 6px 0;" },
+              style: "margin: 0 0 6px;" },
             { name: "setError", className: "backup-info-text", showing: false,
               style: "color: #c00;", content: "" },
             { layoutKind: "HFlexLayout", pack: "center", components: [
@@ -219,6 +225,7 @@ enyo.kind({
     setClick: function () {
         var saved = this.info.saved === true;
         this.$.setDialog.openAtCenter();
+        this.$.currentLabel.setShowing(saved);
         this.$.currentInput.setShowing(saved);
         this.$.currentInput.setValue("");
         this.$.newInput.setValue("");
@@ -384,15 +391,24 @@ enyo.kind({
         }
         this.$.unlockAccept.setDisabled(true);
         this.$.unlockError.hide();
+        // Cleared by closeUnlockDialog (Cancel, the card going to the
+        // background): an answer that arrives after that is dropped, so the
+        // passphrase never opens in a card that is no longer in front.
+        this.unlockPending = true;
         this.$.matchDevicePasscode.call({ passCode: code });
         this.resetUnlockInputs();
     },
 
     matchResponse: function (inSender, inResponse) {
+        if (!this.unlockPending) {
+            // Abandoned: the token is left unspent and expires by itself.
+            return;
+        }
         if (inResponse && inResponse.returnValue === true && inResponse.unlockToken) {
             this.$.revealPassphrase.call({ token: inResponse.unlockToken });
             return;
         }
+        this.unlockPending = false;
         this.$.unlockAccept.setDisabled(false);
         var text;
         if (inResponse && inResponse.lockedOut) {
@@ -410,6 +426,9 @@ enyo.kind({
     },
 
     revealResponse: function (inSender, inResponse) {
+        if (!this.unlockPending) {
+            return;
+        }
         this.closeUnlockDialog();
         if (!inResponse || inResponse.returnValue !== true || typeof inResponse.passphrase !== "string") {
             this.warn("revealPassphrase refused", inResponse && inResponse.errorCode);
@@ -428,6 +447,7 @@ enyo.kind({
     },
 
     closeUnlockDialog: function () {
+        this.unlockPending = false;
         this.resetUnlockInputs();
         this.$.unlockDialog.close();
     },
