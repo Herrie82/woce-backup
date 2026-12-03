@@ -90,6 +90,14 @@ function errorShown(inPage) {
 */
 async function openDialog(inPage) {
 	await inPage.waitFor(app("return app.initialLoadComplete && !app.backupInProgress;"), 20000);
+	// With a passphrase saved there is no dialog: Back Up and startBackup
+	// start a real backup with it. Seen on the brax3, where a test run's
+	// leftover passphrase made this start one. Refuse instead.
+	await inPage.waitFor(app("return app.passphraseInfo !== undefined;"), 10000).catch(function() {});
+	if (await inPage.eval(app("return !!(app.passphraseInfo && app.passphraseInfo.saved);"))) {
+		throw new Error("a backup passphrase is saved on this device, so Back Up would start a real backup " +
+			"rather than open the dialog; forget it first (What to back up > Backup passphrase)");
+	}
 	var how = "tap";
 	var hasButton = await inPage.eval(app("var n=app.$.BackupProgressButton.hasNode();" +
 		"return !!(n&&app.$.BackupProgressButton.showing&&n.getBoundingClientRect().height>0);"));
