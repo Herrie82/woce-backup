@@ -69,6 +69,35 @@ var system = (function () {
     };
 
     /**
+     * A Luna call with no root-helper fallback, for calls that carry a secret
+     * (the saved passphrase to keymanager, an unlock token to authmanager).
+     * palmcall's fallback runs luna-send as root, which puts the arguments on
+     * a command line any process can read and sends them under another bus
+     * name. Logged redacted; an error's text is scrubbed the same way.
+     */
+    that.palmcallDirect = function (serviceId, cmd, args) {
+        var fullUrl = "palm://" + serviceId + "/" + cmd;
+        args = args !== undefined ? args : {};
+        logger.log("Calling", fullUrl, "with", redactSecrets(args));
+        var future = safeCall("palm://" + serviceId, cmd, args);
+        future.then(this, function (f) {
+            try {
+                var result = f.result;
+                f.result = result;
+            } catch (err) {
+                // Set, not thrown: "Key not found" is keymanager's ordinary
+                // answer when nothing is saved, and a throw here has
+                // Foundations print a stack trace for it on every backup.
+                var scrubbed = redactText(err.message || err);
+                var clean = new Error(scrubbed);
+                clean.serviceId = serviceId;
+                f.exception = clean;
+            }
+        });
+        return future;
+    };
+
+    /**
      * Calls a Luna service, tagging any thrown error with the service id so the
      * backup engine can report which service is to blame for a failure. Falls
      * back to the root helper for services the public bus cannot reach.

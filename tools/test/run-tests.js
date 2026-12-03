@@ -1942,6 +1942,12 @@ async function main() {
         buildServices: buildServices, buildSandbox: buildSandbox, ROOT: ROOT
     });
 
+    /* ---- the saved passphrase (rebuilds the sandbox) ---- */
+    await require("./passphrase-saved")({
+        harness: harness, check: check, section: section,
+        buildServices: buildServices, buildSandbox: buildSandbox, ROOT: ROOT
+    });
+
     /* ---- summary ---- */
     console.log("\n" + passed + " passed, " + failed + " failed");
     rmrf(ROOT);

@@ -58,9 +58,27 @@ var credentials = (function () {
      * leaves it null, which is what makes the category a no-op unless the user
      * has actually been asked.
      */
-    that.setPassphrase = function (value) {
+    that.setPassphrase = function (value, id) {
         passphrase = (typeof value === "string" && value.length > 0) ? value : null;
+        passphraseId = (passphrase && typeof id === "string" && id.length > 0) ? id : null;
         lastError = null;
+        // Reset when a run starts with a passphrase, not when one ends: the
+        // restore clears the passphrase in its own cleanup, before its caller
+        // asks wasImported() whether to remember it.
+        if (passphrase) {
+            imported = false;
+        }
+    };
+
+    /* The saved passphrase's id when this run's passphrase is the one this
+     * device remembers (util/passphrase-store.js), or null. Recorded in the
+     * export's manifest section, so a restore can tell whether the saved
+     * passphrase opens it without trying. Not a secret: a random id.
+     */
+    var passphraseId = null;
+
+    that.getPassphraseId = function () {
+        return passphraseId;
     };
 
     /* Whether this run was given a passphrase. The backup engine asks, so it
@@ -84,6 +102,15 @@ var credentials = (function () {
 
     that.getLastError = function () {
         return lastError;
+    };
+
+    /* Whether this run's postRestore had keymanager take the export: the
+     * passphrase opened it. Only then is a typed passphrase worth saving.
+     */
+    var imported = false;
+
+    that.wasImported = function () {
+        return imported;
     };
 
     /**
@@ -199,6 +226,7 @@ var credentials = (function () {
             f.result = {
                 version: "1.0",
                 description: "Saved passwords, encrypted with your backup passphrase",
+                passphraseId: passphraseId || undefined,
                 // Relative to tempDir, so the engine stores it as a plain file
                 // and hands the same name back at restore.
                 files: [STAGED_NAME]
@@ -273,6 +301,7 @@ var credentials = (function () {
                 f.result = {};
                 return;
             }
+            imported = true;
             logger.log("Restored", result.imported, "credential(s);",
                 result.skipped, "already present,", (result.failed || []).length, "failed");
             f.result = {

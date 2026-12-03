@@ -26,7 +26,8 @@ enyo.kind({
                    "passwords"],
 
     events: {
-        onDone: ""
+        onDone: "",
+        onShowPassphrase: ""
     },
 
     components: [
@@ -121,11 +122,20 @@ enyo.kind({
                         ]},
                         { name: "toggle_passwords", kind: "ToggleButton",
                           categoryId: "passwords", onChange: "categoryToggled" }
+                    ]},
+                    { name: "row_passphrase", kind: "Item", layoutKind: "HFlexLayout",
+                      align: "center", onclick: "passphraseClick", components: [
+                        { kind: "Control", flex: 1, components: [
+                            { className: "enyo-label", content: $L("Backup passphrase") },
+                            { name: "detail_passphrase", className: "category-detail",
+                              content: $L("Not saved") }
+                        ]},
+                        { className: "manual-install-arrow", content: "\u203A" }
                     ]}
                 ]},
 
                 { name: "credentialsNote", className: "backup-info-text box", showing: false,
-                  content: $L("Your saved account passwords are encrypted with a passphrase you choose, so they can be restored onto a different device. You will be asked for it when a backup runs, and again when you restore. Forget it and the passwords simply will not restore - everything else still will.") },
+                  content: $L("Your saved account passwords are encrypted with a passphrase you choose, so they can be restored onto a different device. Save it on this device and backups use it without asking; you can see it again with your screen lock. Forget it and the passwords simply will not restore - everything else still will.") },
 
                 { name: "totalLabel", className: "list-location", content: "" }
             ]}
@@ -172,6 +182,17 @@ enyo.kind({
 
     refresh: function () {
         this.populate();
+    },
+
+    passphraseClick: function () {
+        this.doShowPassphrase();
+    },
+
+    /** What BackupApp knows of the saved passphrase, or null for none. */
+    setPassphraseInfo: function (inInfo) {
+        this.$.detail_passphrase.setContent(inInfo && inInfo.saved === true
+            ? $L("Saved on this device")
+            : $L("Not saved - asked for at every backup"));
     },
 
     populate: function () {

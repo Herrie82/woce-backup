@@ -467,6 +467,44 @@ which loads automatically when working in that directory.
   anywhere. `ChooseBackupPage` now confirms the choice, the same way
   `BackupListPage` always has.
 
+- **Never send a secret through `system.palmcall`.** On an unreachable
+  service (or an "Unknown method") it retries through the root helper, which
+  runs `luna-send` as root with the payload on its command line - readable by
+  any process - and under another bus name. The saved passphrase (keymanager
+  `store`/`fetchKey`) and unlock tokens (authmanager `consumeUnlockToken`) go
+  through `system.palmcallDirect`, which has no fallback. `exportKeystore` /
+  `importKeystore` still use `palmcall`; keymanager is reachable on both
+  buses, so the fallback never fires for them, but do not copy that.
+- **The saved passphrase is keymanager's, never prefs'.** `ASCIIBLOB` with
+  `nohide` (so `fetchKey` returns it) and `noexport` (so `exportKeystore`
+  leaves it out - otherwise it would sit inside the export it encrypts, in a
+  backup on USB storage). Prefs hold only `passphraseId` (random, 128 bits)
+  and `passphraseSavedAt`. keymanager has no update: `store` on an existing
+  key fails "Key already exists", so a change is `remove` then `store`.
+- **Showing it is authmanager's call, not ours.** `revealPassphrase` spends
+  the token with `requester` = the caller's exact `senderServiceName()`,
+  because authmanager bound the token to the bus name that called
+  `matchDevicePasscode` - `getStartedBy`, which falls back to the app id,
+  would name someone the token was never issued to. authmanager lets only
+  `com.webos.service.wifi` and `com.palm.app.backup.service` spend a
+  `reveal` token (`s_revealers` in luna-authmanager), and a biometric
+  token never reveals. There is no authmanager on legacy webOS:
+  `canReveal` is false there and the app hides Show.
+- **Set the run's passphrase after the busy check, never before.**
+  `startBackup` and `restore` both used to call `credentials.setPassphrase`
+  first, so a second call while one ran replaced (or cleared) the running
+  run's passphrase before being turned away. And the check alone is not
+  enough for backups: `isRunning()` only turns true when `doBackup` sets
+  Preparing, after the asynchronous passphrase and prefs reads, so
+  `backupStarting` covers the gap.
+- **`credentials.wasImported()` is reset only when a run starts with a
+  passphrase.** `doRestore` clears the passphrase in its own cleanup, before
+  `RestoreAssistant` asks whether the typed passphrase opened the export and
+  so may be remembered; a reset there made every answer false.
+- **Enyo 0.10's `setContent` escapes HTML.** Escaping a value yourself first
+  shows `&lt;` on screen. The revealed passphrase relies on the framework's
+  escaping, and a UI test pins it with a passphrase containing `<b>` and `&`.
+
 ## Services
 
 Ships a Node service (`com.palm.app.backup.service`) plus an optional root

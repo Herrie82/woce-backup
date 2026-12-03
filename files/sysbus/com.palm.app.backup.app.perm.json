@@ -2,11 +2,17 @@
     "com.palm.app.backup-*": [
         "backup-service.operation",
         "activity.operation",
-        "settings.query"
+        "settings.query",
+        "backup-service.passphrase",
+        "auth.verify",
+        "auth.query"
     ],
     "com.palm.app.backup": [
         "backup-service.operation",
         "activity.operation",
-        "settings.query"
+        "settings.query",
+        "backup-service.passphrase",
+        "auth.verify",
+        "auth.query"
     ]
 }

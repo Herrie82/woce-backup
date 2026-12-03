@@ -1,4 +1,5 @@
 {
  "allowedNames": ["com.palm.app.backup.service"],
- "backup-service.operation": ["dev"]
+ "backup-service.operation": ["dev"],
+ "backup-service.passphrase": ["oem"]
 }

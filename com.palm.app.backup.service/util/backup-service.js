@@ -1094,6 +1094,8 @@ var backup = (function () {
      *   credentialsCarriedFrom  the manifest the export was captured in, when
      *                           this backup reused it (see carryCredentials)
      *   credentialsAsOf         when that export was captured
+ *   credentialsPassphraseId the saved passphrase's id, when the export was
+ *                           made under the passphrase a device remembered
      *
      * `stored`, when given, is getStoredFileMap's answer: an export whose file
      * is no longer in the store does not count, since there is nothing left
@@ -1119,7 +1121,11 @@ var backup = (function () {
             hasCredentials:         has,
             credentialsSkipped:     !!section && !has,
             credentialsCarriedFrom: carried,
-            credentialsAsOf:        asOf
+            credentialsAsOf:        asOf,
+            // The id of the saved passphrase the export is under, when it was
+            // made with one (util/passphrase-store.js); null otherwise.
+            credentialsPassphraseId: has && typeof section.passphraseId === "string"
+                ? section.passphraseId : null
         };
     };
 
@@ -1271,7 +1277,8 @@ var backup = (function () {
                         (originDate || origin) + " (no passphrase for this run); " +
                         "restoring them takes that backup's passphrase",
                     carriedFrom:     origin,
-                    carriedFromDate: originDate
+                    carriedFromDate: originDate,
+                    passphraseId:    typeof section.passphraseId === "string" ? section.passphraseId : undefined
                 };
             }
             f.result = carried;

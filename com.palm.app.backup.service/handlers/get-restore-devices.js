@@ -129,6 +129,7 @@ function GetRestoreDevicesAssistant() {
                     credentialsSkipped:     saved.credentialsSkipped,
                     credentialsCarriedFrom: saved.credentialsCarriedFrom,
                     credentialsAsOf:        saved.credentialsAsOf,
+                    credentialsPassphraseId: saved.credentialsPassphraseId,
                     size:         manifest.size,
                     dbVersion:    manifest.dbVersion,
                     type:         manifest.type,

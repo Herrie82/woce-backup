@@ -168,6 +168,26 @@ passwords takes the passphrase used then. When the backup you pick has no
 passwords at all, the restore confirmation says so and names the newest
 backup that does.
 
+The passphrase can be saved on the device: tick "Remember on this device"
+when asked, or set it under What to back up → Backup passphrase. It is kept
+in `com.palm.keymanager`, encrypted under the device key and never exported
+(`noexport`), so it is not inside any backup. With it saved, backups - the
+daily one included - make a fresh export without asking, each backup records
+which saved passphrase it used (a random id, never the passphrase), and a
+restore of such a backup does not ask either. A restore only remembers a
+typed passphrase once it has opened the backup's passwords. Changing or
+forgetting the saved passphrase takes the current one; older backups keep
+needing the passphrase they were made with.
+
+On LuneOS the saved passphrase can be shown again, after the screen lock
+PIN, password or pattern - not a fingerprint. The app asks
+`com.webos.service.auth/matchDevicePasscode` for an unlock token, and the
+backup service spends it (`consumeUnlockToken`, purpose `reveal`) before it
+answers; luna-authmanager allows that for this service and the Wi-Fi service
+only. It is shown for 30 seconds and hidden when the card goes to the
+background. Legacy webOS has no luna-authmanager, so there it cannot be
+shown, only changed or forgotten.
+
 The same applies to writing one: nothing authenticates a backup, so a restore
 treats its manifest as untrusted input. Every path, stored-file name and
 package id in it is checked before use (`util/restore-policy.js`), and an

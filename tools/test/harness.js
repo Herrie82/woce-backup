@@ -364,7 +364,9 @@ function loadService(options) {
 /**
  * Invokes a command assistant the way the framework does, returning a Future.
  */
-function runAssistant(context, assistantName, args, subscriptionSink) {
+// sender, when given, is who the call comes from: {service, app}, either
+// optional. Default: com.palm.backup.test for both, as before.
+function runAssistant(context, assistantName, args, subscriptionSink, sender) {
     var future = new Future();
 
     var subscription = subscriptionSink ? {
@@ -383,8 +385,12 @@ function runAssistant(context, assistantName, args, subscriptionSink) {
     assistant.controller = {
         args: args || {},
         message: {
-            senderServiceName: function () { return "com.palm.backup.test"; },
-            applicationID: function () { return "com.palm.backup.test"; }
+            senderServiceName: function () {
+                return sender && sender.service !== undefined ? sender.service : "com.palm.backup.test";
+            },
+            applicationID: function () {
+                return sender && sender.app !== undefined ? sender.app : "com.palm.backup.test";
+            }
         }
     };
 

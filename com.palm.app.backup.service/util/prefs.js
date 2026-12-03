@@ -44,7 +44,11 @@ var prefs = (function () {
         includePackages:   true,     // record installed apps in the manifest
         archivePackages:   false,    // also copy the .ipk files (privileged only)
         manifestsToKeep:   10,
-        restoreUserApps:   false
+        restoreUserApps:   false,
+        // The backup passphrase itself is in keymanager, never here; these
+        // only say that one is saved and which (util/passphrase-store.js).
+        passphraseId:      null,
+        passphraseSavedAt: null
     };
 
     var cached;   // the prefs row, cached for this service lifetime

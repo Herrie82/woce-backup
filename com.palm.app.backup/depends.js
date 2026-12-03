@@ -5,7 +5,9 @@ enyo.depends(
     "source/BackupProgress.js",
     "source/BackupInfo.js",
     "source/BackupListPage.js",
+    "source/RevealPasswordInput.js",
     "source/UserDataPage.js",
+    "source/PassphrasePage.js",
 
     "source/restore/ChooseBackupPage.js",
     "source/restore/RestoringPage.js",
