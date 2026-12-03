@@ -204,6 +204,7 @@ enyo.kind({
                     skipped:      backup.skipped,
                     incompatible: backup.dbVersion >= self.inCompatibleVersion,
                     hasCredentials: backupHasCredentials(backup),
+                    credentialsPassphraseId: backup.credentialsPassphraseId || null,
                     credentialsNote: credentialsRestoreNote(backup, function (date) {
                         return self.formatDate(date);
                     })
@@ -288,6 +289,7 @@ enyo.kind({
         // Captured here rather than in confirmRestore, which only ever sees the
         // manifest name.
         this.pendingHasCredentials = row.hasCredentials === true;
+        this.pendingPassphraseId = row.credentialsPassphraseId || null;
         // confirmDialog is lazy: true, so confirmMessage does not exist until
         // openAtCenter's own prepareOpen() calls validateComponents() - too late
         // for a setContent() that runs before it. Same idiom as
@@ -308,7 +310,8 @@ enyo.kind({
         if (manifestName) {
             this.doRestore({
                 manifestName: manifestName,
-                hasCredentials: this.pendingHasCredentials === true
+                hasCredentials: this.pendingHasCredentials === true,
+                credentialsPassphraseId: this.pendingPassphraseId || undefined
             });
         }
     },

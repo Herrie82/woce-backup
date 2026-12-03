@@ -69,7 +69,7 @@ enyo.kind({
     /**
      * Entry point from the backup list, where the user already picked.
      */
-    startWithManifest: function (manifestName, hasCredentials) {
+    startWithManifest: function (manifestName, hasCredentials, passphraseId) {
         if (this.active) {
             return;
         }
@@ -80,7 +80,9 @@ enyo.kind({
             manifestName: manifestName,
             // Whether to ask for the backup passphrase. Decided by the caller,
             // which is the only side that has the backup's service list.
-            hasCredentials: hasCredentials === true
+            hasCredentials: hasCredentials === true,
+            // The saved passphrase it was made under, if any: no need to ask.
+            credentialsPassphraseId: passphraseId || undefined
         });
     },
 
@@ -138,7 +140,8 @@ enyo.kind({
     startRestore: function (inSender, backup) {
         this.$.pane.selectViewByName("restoringPage");
         this.$.restoringPage.startRestore({ manifestName: backup.manifestName,
-                                           hasCredentials: backup.hasCredentials === true });
+                                           hasCredentials: backup.hasCredentials === true,
+                                           credentialsPassphraseId: backup.credentialsPassphraseId || undefined });
     },
 
     restoreFinished: function () {

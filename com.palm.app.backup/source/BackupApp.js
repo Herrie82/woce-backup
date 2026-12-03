@@ -83,7 +83,10 @@ enyo.kind({
             ]},
             { name: "backupListPage", kind: "BackupListPage", onRestore: "restoreFromList",
               onDone: "goBack" },
-            { name: "userDataPage", kind: "UserDataPage", onDone: "goBack" },
+            { name: "userDataPage", kind: "UserDataPage", onDone: "goBack",
+              onShowPassphrase: "showPassphrase" },
+            { name: "passphrasePage", kind: "PassphrasePage", onDone: "showUserData",
+              onChanged: "refreshPassphraseInfo" },
             { name: "restorePage", kind: "RestoreComponent", onFinish: "restoreFinished" }
         ]},
 
@@ -139,17 +142,27 @@ enyo.kind({
             { name: "getRestoreOptions", method: "getRestoreOptions",
               onSuccess: "restoreOptionsSuccess", onFailure: "restoreOptionsFailure" },
             { name: "setRestoreOptions", method: "setRestoreOptions",
-              onSuccess: "restoreOptionsSuccess", onFailure: "setRestoreOptionsFailure" }
+              onSuccess: "restoreOptionsSuccess", onFailure: "setRestoreOptionsFailure" },
+            // Not counted either: until it answers, a backup asks for the
+            // passphrase, which is what it did before there was one to save.
+            { name: "getPassphraseInfo", method: "getPassphraseInfo",
+              onSuccess: "passphraseInfoSuccess", onFailure: "passphraseInfoFailure" }
         ]},
 
         { name: "passphraseDialog", className: "box-center popup", kind: "ModalDialog", lazy: false,
           caption: $L("Backup passphrase"), components: [
             { className: "backup-info-text",
               content: $L("Saved passwords are encrypted with this passphrase. You need it to restore them.") },
-            { className: "backup-info-text", style: "font-size: 0.85em; margin-top: 4px;",
-              content: $L("To stop asking, turn off Saved passwords in What to back up.") },
-            { name: "passphraseInput", kind: "PasswordInput", hint: $L("Passphrase"),
+            { name: "passphraseInput", kind: "RevealPasswordInput", hint: $L("Passphrase"),
               style: "margin: 10px 0;" },
+            // On by default: being asked again at every backup is what
+            // people did not want. Unticked, the passphrase is used for this
+            // run only, as before.
+            { layoutKind: "HFlexLayout", align: "center", style: "margin-bottom: 8px;", components: [
+                { name: "rememberCheck", kind: "CheckBox", checked: true },
+                { className: "backup-info-text", flex: 1, style: "margin: 0 0 0 8px;",
+                  content: $L("Remember on this device") }
+            ]},
             { name: "passphraseError", className: "backup-info-text", showing: false,
               style: "color: #c00;",
               content: $L("Enter a passphrase, or tap Skip.") },
@@ -263,6 +276,23 @@ enyo.kind({
         this.$.getUserDataCategories.call();
         this.$.info.setRestoreAppsDisabled(true);
         this.$.getRestoreOptions.call();
+        this.refreshPassphraseInfo();
+    },
+
+    refreshPassphraseInfo: function () {
+        this.$.getPassphraseInfo.call();
+    },
+
+    passphraseInfoSuccess: function (inSender, inResponse) {
+        this.passphraseInfo = (inResponse && inResponse.returnValue !== false) ? inResponse : null;
+        this.$.userDataPage.setPassphraseInfo(this.passphraseInfo);
+    },
+
+    passphraseInfoFailure: function (inSender, inResponse) {
+        // Unknown counts as not saved: the backup asks, as it always did.
+        this.passphraseInfo = null;
+        this.$.userDataPage.setPassphraseInfo(null);
+        this.warn("getPassphraseInfo failed", inResponse);
     },
 
     /**
@@ -340,6 +370,11 @@ enyo.kind({
         this.$.userDataPage.refresh();
     },
 
+    showPassphrase: function () {
+        this.showPage("passphrasePage", rb.$L("Backup passphrase"));
+        this.$.passphrasePage.refresh();
+    },
+
     showRestore: function () {
         this.showPage("restorePage", rb.$L("Restore"));
         this.$.restorePage.start();
@@ -348,7 +383,8 @@ enyo.kind({
     restoreFromList: function (inSender, manifestName) {
         var backup = (this.backupsByName || {})[manifestName];
         this.showPage("restorePage", rb.$L("Restore"));
-        this.$.restorePage.startWithManifest(manifestName, backupHasCredentials(backup));
+        this.$.restorePage.startWithManifest(manifestName, backupHasCredentials(backup),
+            backup && backup.credentialsPassphraseId);
     },
 
     restoreFinished: function () {
@@ -496,6 +532,8 @@ enyo.kind({
 
         case "Complete":
             this.completeBackup(inResponse);
+            // A remembered passphrase was saved during the run.
+            this.refreshPassphraseInfo();
             break;
 
         case "Canceled":
@@ -539,7 +577,9 @@ enyo.kind({
         // Saved passwords leave keymanager encrypted under a passphrase the
         // user supplies, so it has to be collected before the run rather than
         // in the middle of one. Everything else backs up without asking.
-        if (this.credentialsEnabled) {
+        // With a passphrase saved on this device the service uses it, and
+        // there is nothing to ask.
+        if (this.credentialsEnabled && !(this.passphraseInfo && this.passphraseInfo.saved === true)) {
             this.pendingFullBackup = full === true;
             // No setTitle here: the dialog already carries this caption
             // statically, and ModalDialog publishes `caption`, not `title` - so
@@ -547,6 +587,7 @@ enyo.kind({
             // invisible except as a button that does nothing.
             this.$.passphraseInput.setValue("");
             this.$.passphraseError.hide();
+            this.$.rememberCheck.setChecked(true);
             this.$.passphraseDialog.openAtCenter();
             return;
         }
@@ -568,6 +609,7 @@ enyo.kind({
         this.$.passphraseError.hide();
         this.$.passphraseDialog.close();
         this.pendingPassphrase = value;
+        this.pendingRemember = this.$.rememberCheck.getChecked() === true;
         this.$.passphraseInput.setValue("");
         // Straight to beginBackup, not back through startBackup: routing back
         // through it needed a flag to stop it reopening the dialog it had just
@@ -585,6 +627,7 @@ enyo.kind({
         this.$.passphraseDialog.close();
         this.$.passphraseInput.setValue("");
         this.pendingPassphrase = null;
+        this.pendingSkip = true;
         this.beginBackup(this.pendingFullBackup);
     },
 
@@ -606,10 +649,16 @@ enyo.kind({
         this.$.getBackupStatus.call();
         this.$.startBackup.call({
             full: full === true,
-            passphrase: this.pendingPassphrase || undefined
+            passphrase: this.pendingPassphrase || undefined,
+            // Saved by the service before the export, when nothing is saved yet.
+            remember: (this.pendingPassphrase && this.pendingRemember) ? true : undefined,
+            // Skip means skip: without it the service would use a saved one.
+            skipPassphrase: this.pendingSkip === true ? true : undefined
         });
         // Held no longer than the call that carries it.
         this.pendingPassphrase = null;
+        this.pendingRemember = false;
+        this.pendingSkip = false;
     },
 
     cancelBackupClick: function () {

@@ -51,11 +51,15 @@ if (typeof process !== "undefined" && process.on) {
  * /var/log/messages is persistent, so the passphrase protecting every saved
  * password ended up on disk next to the envelope it opens.
  *
+ * The saved passphrase travels to and from keymanager's store/fetchKey as
+ * "keydata", and a device passcode as "passCode", so those names are on the
+ * list too (util/passphrase-store.js, handlers/passphrase.js).
+ *
  * Redacted by key name, at any depth, both in objects and inside text that
  * embeds JSON. Matching is by name because the values are by definition not
  * known here.
  */
-var SECRET_KEY_PATTERN = /pass(phrase|word|wd)|keystore|token|authori[sz]ation|secret|credential|cookie/i;
+var SECRET_KEY_PATTERN = /pass(phrase|word|wd|code)|keystore|keydata|token|authori[sz]ation|secret|credential|cookie/i;
 var REDACTED = "[redacted]";
 
 var redactSecrets = function (value, depth) {

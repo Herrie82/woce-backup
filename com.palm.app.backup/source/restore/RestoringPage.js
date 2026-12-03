@@ -98,8 +98,16 @@ enyo.kind({
           caption: $L("Backup passphrase"), components: [
             { className: "backup-info-text",
               content: $L("This backup contains saved passwords. Enter the passphrase you chose when it was made. Skip it and everything else still restores - you will just re-enter your passwords.") },
-            { name: "passphraseInput", kind: "PasswordInput", hint: $L("Passphrase"),
+            { name: "passphraseInput", kind: "RevealPasswordInput", hint: $L("Passphrase"),
               style: "margin: 10px 0;" },
+            // Only when nothing is saved: saved only once it has opened the
+            // backup's passwords, so a typo is never what gets remembered.
+            { name: "rememberRow", layoutKind: "HFlexLayout", align: "center",
+              style: "margin-bottom: 8px;", components: [
+                { name: "rememberCheck", kind: "CheckBox", checked: true },
+                { className: "backup-info-text", flex: 1, style: "margin: 0 0 0 8px;",
+                  content: $L("Remember on this device") }
+            ]},
             { layoutKind: "HFlexLayout", pack: "center", components: [
                 { kind: "Button", caption: $L("Skip"), onclick: "passphraseSkip",
                   style: "margin-right: 10px" },
@@ -107,6 +115,9 @@ enyo.kind({
                   caption: $L("Restore"), onclick: "passphraseAccept" }
             ]}
         ]},
+
+        { name: "getPassphraseInfo", kind: "BackupService", method: "getPassphraseInfo",
+          onSuccess: "passphraseInfoAnswered", onFailure: "passphraseInfoAnswered" },
 
         { name: "restore", kind: "BackupService", method: "restore", subscribe: true,
           onSuccess: "restoreSuccess", onFailure: "restoreFailure" },
@@ -178,13 +189,16 @@ enyo.kind({
         // prompt in the middle of one is easy to miss. Nothing else in the
         // backup depends on the answer, so declining still restores everything
         // else, which is what the old behaviour was anyway.
+        //
+        // Unless this device saved the passphrase the backup was made under:
+        // the service uses it without being given one. Which it is, is read
+        // fresh here, as it may have changed since the list was loaded.
         if (this.params.hasCredentials && !this.params.passphrase && !this.passphraseAsked) {
             this.passphraseAsked = true;
-            this.$.passphraseInput.setValue("");
             // No call is outstanding while the prompt is up, and Accept/Skip
             // come back through here - left set, they would no-op.
             this.awaitingResponse = false;
-            this.$.passphrasePopup.openAtCenter();
+            this.$.getPassphraseInfo.call({});
             return;
         }
 
@@ -197,9 +211,26 @@ enyo.kind({
         this.$.restore.call(this.params);
     },
 
+    passphraseInfoAnswered: function (inSender, inResponse) {
+        var info = (inResponse && inResponse.returnValue === true) ? inResponse : null;
+        var saved = !!(info && info.saved === true);
+        if (saved && this.params.credentialsPassphraseId &&
+                info.passphraseId === this.params.credentialsPassphraseId) {
+            // Made under the passphrase this device remembers.
+            this.startRestore(this.params);
+            return;
+        }
+        this.$.passphraseInput.setValue("");
+        this.$.rememberCheck.setChecked(true);
+        this.$.rememberRow.setShowing(!saved);
+        this.$.passphrasePopup.openAtCenter();
+    },
+
     passphraseAccept: function () {
         this.$.passphrasePopup.close();
         this.params.passphrase = this.$.passphraseInput.getValue();
+        this.params.remember = (this.$.rememberRow.showing && this.$.rememberCheck.getChecked() === true)
+            ? true : undefined;
         this.$.passphraseInput.setValue("");
         this.startRestore(this.params);
     },
@@ -208,7 +239,9 @@ enyo.kind({
         this.$.passphrasePopup.close();
         this.$.passphraseInput.setValue("");
         // Explicitly nothing: the restore proceeds and the credentials section
-        // simply does not import.
+        // simply does not import - not even with a saved passphrase, which
+        // the service would otherwise use.
+        this.params.skipPassphrase = true;
         this.startRestore(this.params);
     },
 

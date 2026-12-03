@@ -15,6 +15,7 @@
     { "source": "util/system.js" },
     { "source": "util/prefs.js" },
     { "source": "util/credentials.js" },
+    { "source": "util/passphrase-store.js" },
     { "source": "util/user-data.js" },
     { "source": "util/backup-service.js" },
 
@@ -36,5 +37,6 @@
     { "source": "handlers/list-backups.js" },
     { "source": "handlers/targets.js" },
     { "source": "handlers/user-data.js" },
-    { "source": "handlers/restore-options.js" }
+    { "source": "handlers/restore-options.js" },
+    { "source": "handlers/passphrase.js" }
 ]

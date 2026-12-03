@@ -21,5 +21,11 @@
         "com.palm.app.backup.service/getRestoreOptions",
         "com.palm.app.backup.service/setRestoreOptions",
         "com.palm.app.backup.service/scheduledBackup"
+    ],
+    "backup-service.passphrase": [
+        "com.palm.app.backup.service/getPassphraseInfo",
+        "com.palm.app.backup.service/setPassphrase",
+        "com.palm.app.backup.service/forgetPassphrase",
+        "com.palm.app.backup.service/revealPassphrase"
     ]
 }

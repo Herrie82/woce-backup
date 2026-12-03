@@ -18,7 +18,7 @@
  * is no decryption pass, and files whose home is outside the jail are written
  * back through the root helper.
  */
-/*global Future, FILES_PATH, MANIFEST_ROOT, PalmCall, packageOpWrapperBudget,
+/*global passphraseStore, Future, FILES_PATH, MANIFEST_ROOT, PalmCall, packageOpWrapperBudget,
   serviceCallTimeout, STAGE_ROOT, backup, dateUtil, fileUtil, getParent, isEmpty,
   logger, mapFuture, prefs, privileged, require, system, targets, tolerate,
   credentials, userData, withDeadline, withTimeout, restorePolicy */
@@ -1047,8 +1047,6 @@ function RestoreAssistant() {
         // passphrase, and a service log is the last place it should turn up.
         logger.log("restore", args && args.manifestName, "device", args && args.deviceId);
 
-        credentials.setPassphrase(args.passphrase);
-
         // Confirmed on-device: a second restore call issued ~7s after the
         // first - well past the point where the first's own progress ticks
         // had already cleared any client-side re-entry guard - was accepted
@@ -1079,12 +1077,39 @@ function RestoreAssistant() {
         restoreInProgress = true;
         restoreStartedAt = now;
 
-        var chain = doRestore(args, subscription);
+        // Set here, after the busy check: a second restore call used to
+        // replace the running one's passphrase before being turned away.
+        // Typed, or else the one this device saved (util/passphrase-store.js).
+        credentials.setPassphrase(null);
+        var opened = false;
+        var chain = passphraseStore.forRun(args, false);
+        chain.then(this, function (f) {
+            var chosen = f.result;
+            credentials.setPassphrase(chosen.passphrase, chosen.passphraseId);
+            var run = doRestore(args, subscription);
+            run.then(this, function (rf) {
+                // Read before anything clears it: doRestore's own cleanup
+                // resets the passphrase, not this flag.
+                opened = credentials.wasImported();
+                var result = rf.result;
+                rf.result = result;
+            });
+            f.nest(run);
+        });
         chain.then(this, function (f) {
             if (!f.exception) {
                 var result = f.result;
-                restoreInProgress = false;
-                f.result = result;
+                // Remembered only once it has opened the export: a typo in the
+                // restore prompt must not become the saved passphrase.
+                var remembered = passphraseStore.rememberAfter(args, opened);
+                remembered.then(this, function (mf) {
+                    if (mf.result === true && result) {
+                        result.passphraseSaved = true;
+                    }
+                    restoreInProgress = false;
+                    mf.result = result;
+                });
+                f.nest(remembered);
                 return;
             }
 

@@ -23,3 +23,12 @@ enyo.kind({
     kind: "PalmService",
     service: "palm://com.palm.systemservice/"
 });
+
+// luna-authmanager, for the screen lock passcode that shows the saved backup
+// passphrase (PassphrasePage). LuneOS only; legacy webOS has no such service,
+// and the page never offers the passphrase there.
+enyo.kind({
+    name: "AuthService",
+    kind: "PalmService",
+    service: "palm://com.webos.service.auth/"
+});

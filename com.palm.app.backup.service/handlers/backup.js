@@ -20,11 +20,19 @@
  *   - The metadata-server round trips at the start and end of a backup are
  *     gone; they were pure cloud bookkeeping.
  */
-/*global Future, FILES_PATH, MANIFESTS_PATH, MANIFEST_ROOT, PalmCall, STAGE_ROOT,
+/*global passphraseStore, Future, FILES_PATH, MANIFESTS_PATH, MANIFEST_ROOT, PalmCall, STAGE_ROOT,
   packageOpWrapperBudget, serviceCallTimeout, backup, dateUtil, eliminateDuplicates,
   fileUtil, isEmpty, isEmptyObject, logger, mapFuture, objectEquals, prefs,
   credentials, privileged, require, system, targets, tolerate, userData, withDeadline,
   withTimeout, zeroPad */
+
+/* True from a startBackup that passed the "already running" check until its
+ * run sets Preparing (or ends without one). Between the two it reads the
+ * saved passphrase and prefs, both asynchronous, and a second startBackup in
+ * that gap saw nothing running, started a run of its own and replaced the
+ * first one's passphrase. Module-wide, as each call has its own assistant.
+ */
+var backupStarting = false;
 
 function BackupAssistant() {
 
@@ -358,6 +366,11 @@ function BackupAssistant() {
             var result = f.result;
             serviceManifest.version = result.version;
             serviceManifest.description = result.description;
+            // Which saved passphrase the export is under, if any - ours alone
+            // sets it (util/credentials.js), and only ours is trusted to.
+            if (serviceName === credentials.SERVICE_ID && typeof result.passphraseId === "string") {
+                serviceManifest.passphraseId = result.passphraseId;
+            }
 
             hasMore = result.hasMore === true;
             if (hasMore) {
@@ -627,6 +640,8 @@ function BackupAssistant() {
         var future = new Future();
 
         backup.setStatusPreparing();
+        // isRunning() answers from here on.
+        backupStarting = false;
         skipped = [];
 
         var manifest = {
@@ -1066,22 +1081,31 @@ function BackupAssistant() {
 
         logger.log("startBackup, type=" + (full ? "full" : "incremental"));
 
-        // Held for this run only, and never logged - see util/credentials.js.
-        // A run started without one (the scheduled daily backup, which has
-        // nobody to ask) simply skips the passwords category and says so in
-        // the manifest.
-        credentials.setPassphrase(args.passphrase);
-
-        if (backup.isRunning()) {
+        // Not before this check: a second startBackup while one runs used to
+        // replace the running backup's passphrase with its own, or clear it.
+        if (backup.isRunning() || backupStarting) {
             logger.log("A backup is already running");
-            future.result = { returnValue: true, STATUS: backup.getStatus().STATUS };
+            future.result = { returnValue: true,
+                              STATUS: backup.isRunning() ? backup.getStatus().STATUS : "Preparing" };
             return;
         }
+        backupStarting = true;
 
         startedBy = system.getStartedBy(this.controller.message);
         logger.log("Started by", startedBy);
 
-        var chain = prefs.isEnabled();
+        // Held for this run only, and never logged - see util/credentials.js.
+        // Typed for this run, or else the one this device saved
+        // (util/passphrase-store.js), which is what gives the scheduled
+        // backup a fresh export; with neither, the passwords category carries
+        // the last export forward and says so in the manifest.
+        credentials.setPassphrase(null);
+        var chain = passphraseStore.forRun(args, true);
+        chain.then(this, function (f) {
+            var chosen = f.result;
+            credentials.setPassphrase(chosen.passphrase, chosen.passphraseId);
+            f.nest(prefs.isEnabled());
+        });
         chain.then(this, function (f) {
             var enabled = f.result;
             // A manual "Back Up Now" is an explicit instruction, so it runs
@@ -1095,6 +1119,8 @@ function BackupAssistant() {
             }
         });
         chain.then(this, function (f) {
+            // Skipped, or failed before doBackup: nothing else clears it.
+            backupStarting = false;
             if (f.exception) {
                 var err = f.exception;
                 f.nest(handleError(err));

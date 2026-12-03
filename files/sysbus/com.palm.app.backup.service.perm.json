@@ -25,6 +25,8 @@
         "networkconnection.query",
         "accountsservice.operation",
         "contactsservice.operation",
-        "keymanager-service.backup"
+        "keymanager-service.backup",
+        "keymanager-service.operation",
+        "auth.unlocktoken"
     ]
 }

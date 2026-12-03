@@ -139,6 +139,30 @@
                     "public": true
                 },
                 {
+                    "name": "getPassphraseInfo",
+                    "assistant": "GetPassphraseInfoAssistant",
+                    "description": "Whether a backup passphrase is saved on this device, since when, and whether it can be shown",
+                    "public": true
+                },
+                {
+                    "name": "setPassphrase",
+                    "assistant": "SetPassphraseAssistant",
+                    "description": "Saves the backup passphrase on this device, replacing a saved one given its current value",
+                    "public": true
+                },
+                {
+                    "name": "forgetPassphrase",
+                    "assistant": "ForgetPassphraseAssistant",
+                    "description": "Forgets the saved backup passphrase, given its current value",
+                    "public": true
+                },
+                {
+                    "name": "revealPassphrase",
+                    "assistant": "RevealPassphraseAssistant",
+                    "description": "Returns the saved backup passphrase for an unlock token from the screen lock passcode",
+                    "public": true
+                },
+                {
                     "name": "scheduledBackup",
                     "assistant": "ScheduledBackupAssistant",
                     "description": "Activity Manager callback for the daily scheduled backup",

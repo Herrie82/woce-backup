@@ -75,6 +75,7 @@ function ListBackupsAssistant() {
                     credentialsSkipped:     saved.credentialsSkipped,
                     credentialsCarriedFrom: saved.credentialsCarriedFrom,
                     credentialsAsOf:        saved.credentialsAsOf,
+                    credentialsPassphraseId: saved.credentialsPassphraseId,
                     services:     (manifest.services || []).map(function (service) {
                         return {
                             service: service.service,

@@ -98,6 +98,11 @@ var platform = (function () {
         return isModernBus;
     };
 
+    /* The off-device suite runs on neither: it picks one per test. */
+    that.setModernBusForTesting = function (value) {
+        isModernBus = value === true;
+    };
+
     /** For the startup log: which set of names this device resolved to. */
     that.describe = function () {
         return isModernBus ? "OSE bus (com.webos.service.* names)"

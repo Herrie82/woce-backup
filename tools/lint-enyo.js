@@ -32,7 +32,10 @@ var NON_HANDLER_PROPS = {
 var INHERITED_COMPONENTS = {
     "enyo.ProgressButton": ["animator", "bar", "client", "cancelButton"],
     "enyo.DialogPrompt":   ["acceptButton", "cancelButton"],
-    "DialogPrompt":        ["acceptButton", "cancelButton"]
+    "DialogPrompt":        ["acceptButton", "cancelButton"],
+    // enyo.Input's chrome: the <input> itself.
+    "PasswordInput":       ["input", "client"],
+    "Input":               ["input", "client"]
 };
 
 // Enyo 0.10 kinds the app builds on. Not exhaustive for the framework — just
@@ -42,7 +45,7 @@ var FRAMEWORK_KINDS = [
     "VirtualList", "List", "Pane", "Toolbar", "AppMenu", "Popup", "ModalDialog",
     "DialogPrompt", "enyo.DialogPrompt", "Scrim", "Spinner", "SpinnerLarge",
     "ToggleButton", "ProgressBar", "ProgressButton", "PalmService", "Header",
-    "VFlexBox", "HFlexBox", "ApplicationEvents", "Input", "PasswordInput",
+    "VFlexBox", "HFlexBox", "ApplicationEvents", "Input", "PasswordInput", "CheckBox",
     "enyo.VFlexBox", "enyo.HFlexBox", "enyo.ProgressButton", "enyo.Control"
 ];
 
