@@ -39,6 +39,7 @@
 	margin: 3px auto 5px auto;
 	padding: 1px;
 	border-width: 12px;
+	border-style: solid; /* without a style there is no border, and only the image's grey middle is drawn */
 }
 
 .backup-info-text {
