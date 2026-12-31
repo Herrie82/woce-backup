@@ -477,8 +477,11 @@ enyo.kind({
             this.showMessage(label_dialog_noSpaceTitle,
                 (inResponse && inResponse.errorText) || label_dialog_failedMsg);
         } else {
+            // Without a type it is not the service that answered but the
+            // system bus, for a service that went away: "Message status
+            // unknown." tells the user nothing.
             this.showMessage(label_dialog_failedTitle,
-                (inResponse && inResponse.errorText) || label_dialog_failedMsg);
+                (type && inResponse.errorText) || label_dialog_failedMsg);
         }
     },
 
@@ -558,7 +561,11 @@ enyo.kind({
             return;
         }
         this.error("backupStatusFailure", inResponse);
-        this.failedBackup(inResponse);
+        // With no backup running nothing has failed: only the word about the
+        // next one is gone, and startBackup asks for it again.
+        if (this.backupInProgress) {
+            this.failedBackup(inResponse);
+        }
     },
 
     backupClick: function () {
